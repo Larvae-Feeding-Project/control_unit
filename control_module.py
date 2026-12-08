@@ -16,9 +16,9 @@ from feeding_logger import FeedingLogger
 SAFE_Z = 100.0
 INDEX_TO_LETTER = string.ascii_uppercase  # 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
 TEMP_FEED_Z = 46 # 43  # for on bed feeding 47.4
-WELL_FLOOR_Z =  47.3 #45.9 for connector
+WELL_FLOOR_Z =  47 #45.9 for connector
 WORK_Z = 150
-SAFETY_HEIGHT_MARGIN = 0.3
+SAFETY_HEIGHT_MARGIN = 0.4
 
 
 class ControlUnit:
@@ -251,7 +251,6 @@ class ControlUnit:
         matrix = f"MATRIX{matrix_index}"
         plate_type = plate["plate_type"]
         for well in wells_lst:
-            print(f"row: {well['row']}, column: {well['col']}")
             # Catch abort request
             if self.stop_event.is_set():
                 print(f"  -> Aborting matrix {matrix_index} loop due to STOP request.")
@@ -293,7 +292,7 @@ class ControlUnit:
 
             # Calculated well
             elif well["state"] == WellState.CALCULATED:
-                # 1. Move to photo position
+                # Move to photo position
                 if not self.movement_module.move_to_well_photo_position(matrix, plate_type,
                                                                         INDEX_TO_LETTER[well["row"]], well["col"]):
                     return False
@@ -302,7 +301,7 @@ class ControlUnit:
                     print(f"  -> Aborting matrix {matrix_index} loop due to STOP request.")
                     return False
 
-                # 2. Take photo & 3. Analyze it
+                # Take photo & 3. Analyze it
                 well_id = f"{matrix}_{INDEX_TO_LETTER[well['row']]}{str(int(well['col']) + 1)}"
                 photo_path = exp_path / f"{well_id}.jpg"
                 time.sleep(1)
@@ -320,7 +319,7 @@ class ControlUnit:
                 feed_amount = round(larvae_area * (percentage / 100.0), 2)
                 target_z = round(WELL_FLOOR_Z + larvae_height + SAFETY_HEIGHT_MARGIN ,1)
 
-                # 4. Move to feeding position based on analysis
+                # Move to feeding position based on analysis
                 if not self.movement_module.move_to_well(matrix, plate_type, INDEX_TO_LETTER[well["row"]],
                                                          well["col"],
                                                          SAFE_Z, delta_x=dy, delta_y=dx):
@@ -334,7 +333,7 @@ class ControlUnit:
                                                          target_z, delta_x=dy, delta_y=dx):
                     return False
 
-                # 5. Feed
+                # Feed
                 print(f"  -> Dispensing {feed_amount}uL...")
                 if not self.fluidics_module.output(feed_amount):
                     print(f"  -> WARNING: Dispense failed")
@@ -343,7 +342,7 @@ class ControlUnit:
                 self._log_well(matrix, INDEX_TO_LETTER[well["row"]], int(well["col"]) + 1,
                                WellState.CALCULATED, feed_amount, photo_path, dx=dx, dy=dy)
 
-                # 6. Go to safe distance
+                # Go to safe distance
                 self.movement_module.move_to_well(matrix, plate_type, INDEX_TO_LETTER[well["row"]], well["col"],
                                                   SAFE_Z)
 
@@ -388,7 +387,10 @@ class ControlUnit:
             :return: True when finished or else if something fails
         """
         if not self.fluidics_module.clear_tube(): return False
+        print("resetting movement system")
         self.movement_module.reset()
+        print("finished resetting movement system")
+        print("resetting vision system")
         self.vision_system.vision_system_turn_off()
         return True
 
